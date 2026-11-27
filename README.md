@@ -179,3 +179,29 @@ In fish, `battery on|off|status` controls conservation mode (charge cap ~80%).
   The wallpapers come from [mylinuxforwork/wallpaper](https://github.com/mylinuxforwork/wallpaper) (`snowcapped-mountains.jpg`) and from `amane/examples/wallpaper.png`.
   They're third-party art with no clear license for the image, so they're downloaded for personal use and not redistributed here.
 - [Catppuccin](https://catppuccin.com) (MIT). Fonts: Poppins (OFL), Nerd Fonts (OFL/MIT).
+
+### Zoom screen sharing on niri 26.04
+
+The Zoom Flatpak can request a PipeWire screencast through the portal, but this
+niri release's GNOME screencast backend only offers DMA-BUF and Zoom needs
+shared memory. The optional wlroots portal uses niri's Wayland screencopy
+protocol and offers shared-memory buffers as well.
+
+1. Run `sudo apt install xdg-desktop-portal-wlr slurp`.
+2. Fully quit Zoom. In `~/.var/app/us.zoom.Zoom/config/zoomus.conf`, set
+   `xwayland=false` and `enableWaylandShare=true` under `[General]`.
+3. From the repo, run `bash steps/65-zoom-screenshare.sh`, then reopen Zoom.
+   Share a screen and click a monitor in the slurp overlay. Check the result
+   from a second participant while moving a window on the shared monitor.
+
+This changes the ScreenCast backend for the niri session. The wlroots backend
+shares monitors only, including for other apps using the portal. To restore
+GNOME window sharing, remove the two files installed by the step
+(`xdg-desktop-portal/niri-portals.conf` and `xdg-desktop-portal-wlr/niri` under
+`${XDG_CONFIG_HOME:-~/.config}`), then run
+`systemctl --user restart xdg-desktop-portal.service`.
+
+With the GNOME backend, try joining in the [Zoom Web App](https://app.zoom.us/wc)
+in Edge for browser-based sharing. For native Zoom with the GNOME backend,
+track [niri's shared-memory support](https://github.com/niri-wm/niri/pull/1791),
+which merged after 26.04.
