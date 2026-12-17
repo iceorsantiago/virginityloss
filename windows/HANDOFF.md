@@ -31,6 +31,23 @@ sudo dkms status
 Then the owner enables it in the BIOS: **F2 → Security → Secure Boot → Enabled**. Afterwards run
 `./install.sh --verify`. If Debian gets a black screen, turning Secure Boot off again undoes it.
 
+## Then: choose the OS on every boot
+
+The owner wants the GRUB menu to show Debian and Windows on every boot. `steps/25-dualboot.sh` already
+sets this up, and `system/grub/91-loq-dualboot.cfg` now always shows the menu and waits 10 seconds.
+A plain `./install.sh` skips that step if it is already marked done, so apply it by hand from the repo:
+
+```bash
+sudo apt install --no-install-recommends os-prober
+sudo install -Dm644 system/grub/91-loq-dualboot.cfg /etc/default/grub.d/91-loq-dualboot.cfg
+sudo update-grub                               # want: "Found Windows Boot Manager"
+sudo grep 'Windows Boot Manager' /boot/grub/grub.cfg
+```
+
+- The menu only appears if **debian** is first in the BIOS boot order: **F2 → Boot**. The current order
+  was not checked from Windows.
+- To pick an OS for one boot only: tap **F12** at power-on.
+
 ## Windows state
 
 | Item | State |
@@ -69,7 +86,7 @@ Then the owner enables it in the BIOS: **F2 → Security → Secure Boot → Ena
 
 ## Still open
 
-1. **Debian:** the Secure Boot check above.
+1. **Debian:** the Secure Boot check and the GRUB menu, both above.
 2. **Windows:** let FC 26 finish. Don't reboot into Debian until it is done or paused.
 3. **Windows:** restart, then run as admin `dism /Online /Cleanup-Image /StartComponentCleanup`.
    It failed with `0x800f0806` because updates were waiting for a restart.

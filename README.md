@@ -77,7 +77,7 @@ The script does all of this:
 1. Enables `contrib non-free non-free-firmware`.
 2. Adds the **Noctalia** repo (the official one from its docs) and **DankLinux** (for niri). Both are *pinned*: they can't replace Debian packages.
 3. Installs the desktop: niri, Noctalia, the login screen (noctalia-greeter, or tuigreet if it isn't available), PipeWire, NetworkManager, Bluetooth and firmware. Moves your installer Wi-Fi to NetworkManager.
-4. **Dual boot:** if it finds Windows, it enables `os-prober` so *Windows Boot Manager* stays in the GRUB menu (Debian is the default, with 5 s to choose). Installs NTFS support to open D: from the file manager.
+4. **Dual boot:** if it finds Windows, it enables `os-prober` so *Windows Boot Manager* stays in the GRUB menu (shown on every boot; Debian is the default, with 10 s to choose). Installs NTFS support to open D: from the file manager.
 5. Installs the **NVIDIA driver** from NVIDIA's official repo (595 branch, *open* modules) and signs the modules for Secure Boot. **This is where it asks you for a one-time password.**
 6. Applies the LOQ tweaks (battery conservation mode) and the dots: fonts, cursor, wallpaper and configs, backing up what you already had.
 
