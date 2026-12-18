@@ -14,7 +14,8 @@
       ],
       "did_not_help": "Restarting the Wi-Fi adapter",
       "fix": "Changing the card's '5G Wireless Mode' from 'IEEE 802.11a/n/ac/ax' to 'IEEE 802.11a/n/ac' (Wi-Fi 6 off, Wi-Fi 5 on)",
-      "result": "Router replies went from 0/5 to 5/5 and web access worked, including after a reconnect"
+      "result": "Router replies went from 0/5 to 5/5 and web access worked, including after a reconnect",
+      "debian_on_same_laptop": "Not affected. The owner confirms the network works there, so the Windows Realtek driver is a stronger suspect than the router. The Wi-Fi mode Debian uses was not recorded."
     }
   },
   "rules": [
@@ -69,5 +70,5 @@
     "Test results before and after",
     "Anything still unresolved"
   ],
-  "permanent_fix": "Updating the router or turning off 802.11be/802.11ax on it would cover every device. See netlife-mensaje.md for the message to the provider."
+  "permanent_fix": "On Windows, try a newer Wi-Fi driver from the laptop maker, then re-test Wi-Fi 6. If several devices fail, ask the provider to update the router. See netlife-mensaje.md."
 }

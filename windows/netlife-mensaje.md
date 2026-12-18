@@ -2,6 +2,8 @@
 
 Completa los datos entre corchetes **solo al enviarlo**. No los guardes aquí: este repositorio es público.
 
+**Antes de enviarlo:** en la misma laptop, Debian funciona bien; solo falla Windows. Eso apunta más al controlador Realtek de Windows que al router. Prueba primero un controlador más nuevo de Lenovo, y escribe a Netlife si el problema sigue o si falla también en otros equipos.
+
 ## Mensaje para chat o correo
 
 > Buenas, soy [NOMBRE], titular o usuario del contrato [NÚMERO DE CONTRATO].
@@ -13,6 +15,7 @@ Completa los datos entre corchetes **solo al enviarlo**. No los guardes aquí: e
 > - Conectado por Wi-Fi 6 (802.11ax), el router 192.168.100.1 no responde al ping: 100 % de pérdida. Tampoco cargan las páginas web.
 > - Reiniciar el adaptador Wi-Fi de la laptop no lo solucionó.
 > - Al forzar la laptop a usar Wi-Fi 5 (802.11ac), el router responde a todos los pings y el internet funciona.
+> - En la misma laptop, la red funciona bien con Linux. El problema aparece con Windows 11.
 >
 > Por eso creo que no es un problema de la fibra, del DNS ni de la contraseña, sino de compatibilidad entre el Wi-Fi 6/7 del router y algunos equipos. Antes tuve un problema parecido con otra laptop.
 >

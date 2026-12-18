@@ -55,7 +55,7 @@ sudo grep 'Windows Boot Manager' /boot/grub/grub.cfg
 | Windows | 11 Home 26H2, build 26300.9457 |
 | Secure Boot / TPM | **Off** / present and ready |
 | NVIDIA (Windows only) | Updated 591.66 → **621.47**; working. Unrelated to Debian's driver branch |
-| Wi-Fi | **Updated 2026-12-17:** Realtek RTL8852BE got an IP but couldn't reach the Wi-Fi 7 router in Wi-Fi 6 mode. Fixed on Windows by setting 5 GHz to 802.11a/n/ac. Debian may have the same fault; not tested. See `wifi-fix-prompt.json` and `netlife-mensaje.md` |
+| Wi-Fi | **Updated 2026-12-17:** Realtek RTL8852BE got an IP but couldn't reach the Wi-Fi 7 router in Wi-Fi 6 mode. Fixed on Windows by setting 5 GHz to 802.11a/n/ac. **Debian is not affected: the owner confirms its network works, so change nothing there.** See `wifi-fix-prompt.json` and `netlife-mensaje.md` |
 | GameSir controller | Works over USB as an Xbox 360 controller (XInput); USB ID `3537:1040` |
 | Xbox app, Gaming Services | Installed; services running |
 | Safe Exam Browser | 3.10.3 installed; not tested with an exam |
