@@ -1,0 +1,73 @@
+{
+  "task": "Fix Wi-Fi that connects and gets an IP address but has no internet",
+  "role": "You are a careful network technician working on this laptop. Run the checks yourself, change one thing at a time, and prove the result before saying it is fixed.",
+  "background": {
+    "note": "This was diagnosed on a different laptop. Treat it as the main suspect, not as a fact about this one.",
+    "router": "Wi-Fi 7 (802.11be) router from the provider Netlife, gateway 192.168.100.1, WPA2-Personal, 5 GHz",
+    "known_case": {
+      "system": "Windows 11 with a Realtek RTL8852BE Wi-Fi 6 card, driver 6001.15.123.357",
+      "symptoms": [
+        "Connected with 99% signal and a valid IP from DHCP",
+        "The router's MAC address resolved, but pings to it failed 100% over IPv4 and IPv6",
+        "No web access over Wi-Fi",
+        "The same router worked normally over Ethernet"
+      ],
+      "did_not_help": "Restarting the Wi-Fi adapter",
+      "fix": "Changing the card's '5G Wireless Mode' from 'IEEE 802.11a/n/ac/ax' to 'IEEE 802.11a/n/ac' (Wi-Fi 6 off, Wi-Fi 5 on)",
+      "result": "Router replies went from 0/5 to 5/5 and web access worked, including after a reconnect"
+    }
+  },
+  "rules": [
+    "Start with read-only checks and show the evidence.",
+    "Write down the original value of every setting before changing it.",
+    "Change one setting at a time. Restore it if it does not help.",
+    "Ask before resetting the network stack, removing drivers, deleting Wi-Fi profiles or changing the router.",
+    "If Ethernet is also connected, force every test through Wi-Fi. Otherwise Ethernet can hide the fault.",
+    "Do not print or save Wi-Fi passwords."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "name": "Identify",
+      "do": "Find the operating system, Wi-Fi card model, driver version, band, channel and radio type in use.",
+      "windows": ["netsh wlan show interfaces", "netsh wlan show drivers", "Get-NetAdapterAdvancedProperty -Name 'Wi-Fi'"],
+      "linux": ["lspci -nnk | grep -iA3 network", "iw dev", "iw dev <wifi-interface> link"]
+    },
+    {
+      "step": 2,
+      "name": "Locate the fault",
+      "do": "Over Wi-Fi only, test in this order: IP address, router ping, internet ping, web, DNS.",
+      "windows": ["ipconfig /all", "ping -S <wifi-ip> 192.168.100.1", "ping -S <wifi-ip> 1.1.1.1", "curl.exe --interface <wifi-ip> -m 8 http://www.msftconnecttest.com/connecttest.txt"],
+      "linux": ["ip addr", "ping -I <wifi-interface> -c 5 192.168.100.1", "ping -I <wifi-interface> -c 5 1.1.1.1", "curl --interface <wifi-interface> -m 8 http://www.msftconnecttest.com/connecttest.txt"],
+      "decide": {
+        "valid_ip_but_router_ping_fails": "Matches the known case. Go to step 3.",
+        "no_ip_or_169.254_address": "DHCP or password problem. Do not assume the known case.",
+        "router_replies_but_internet_fails": "Router or provider problem. Do not change the Wi-Fi mode.",
+        "internet_ping_works_but_names_fail": "DNS problem. Do not change the Wi-Fi mode."
+      }
+    },
+    {
+      "step": 3,
+      "name": "Turn off Wi-Fi 6 on this laptop",
+      "do": "Use the option that exists for this card. Names vary by brand, so list the valid values first. This needs administrator or root rights.",
+      "windows_realtek": "Set-NetAdapterAdvancedProperty -Name 'Wi-Fi' -DisplayName '5G Wireless Mode' -DisplayValue 'IEEE 802.11a/n/ac'",
+      "windows_intel": "Look for '802.11n/ac/ax Wireless Mode' or similar and choose the 802.11ac option",
+      "linux_intel": "Add 'options iwlwifi disable_11ax=1' in /etc/modprobe.d/iwlwifi-no-ax.conf, then reboot",
+      "linux_realtek": "The rtw89 driver may have no equivalent switch. Check 'modinfo' first, and prefer the router fix if there is none.",
+      "if_it_still_fails": "Restore the original value. Then try the 2.4 GHz band and, with permission, the laptop maker's latest Wi-Fi driver."
+    },
+    {
+      "step": 4,
+      "name": "Prove it",
+      "do": "Repeat step 2, disconnect and reconnect Wi-Fi, then repeat it again.",
+      "success": "At least 4 of 5 router replies and a working web request, both before and after reconnecting"
+    }
+  ],
+  "final_report": [
+    "Cause, and how certain it is",
+    "Exactly what changed, with the original value and how to undo it",
+    "Test results before and after",
+    "Anything still unresolved"
+  ],
+  "permanent_fix": "Updating the router or turning off 802.11be/802.11ax on it would cover every device. See netlife-mensaje.md for the message to the provider."
+}
