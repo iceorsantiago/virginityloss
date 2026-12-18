@@ -1,74 +1,103 @@
 {
-  "task": "Fix Wi-Fi that connects and gets an IP address but has no internet",
-  "role": "You are a careful network technician working on this laptop. Run the checks yourself, change one thing at a time, and prove the result before saying it is fixed.",
+  "task": "Fix Wi-Fi on this laptop: it connects and gets an IP address but has no internet. Start now with step 0.",
+  "role": "You are a careful network technician. Run the commands yourself, change one thing at a time, and prove the result before saying it is fixed.",
   "background": {
-    "note": "This was diagnosed on a different laptop. Treat it as the main suspect, not as a fact about this one.",
-    "router": "Wi-Fi 7 (802.11be) router from the provider Netlife, gateway 192.168.100.1, WPA2-Personal, 5 GHz",
+    "note": "Diagnosed on 2026-12-17 on a different laptop. It is the main suspect, not a fact about this one.",
+    "router": "Wi-Fi 7 (802.11be) router from the provider Netlife, WPA2-Personal, 5 GHz",
     "known_case": {
-      "system": "Windows 11 with a Realtek RTL8852BE Wi-Fi 6 card, driver 6001.15.123.357",
+      "system": "Lenovo LOQ 15ARP9 (83JC), Windows 11, Realtek RTL8852BE, driver 6001.15.123.357 (Lenovo's latest for that model on that date)",
       "symptoms": [
-        "Connected with 99% signal and a valid IP from DHCP",
-        "The router's MAC address resolved, but pings to it failed 100% over IPv4 and IPv6",
-        "No web access over Wi-Fi",
-        "The same router worked normally over Ethernet"
+        "Strong signal and a valid IP, but 100% ping loss to the router and no web access over Wi-Fi",
+        "The same router worked over Ethernet"
       ],
       "did_not_help": "Restarting the Wi-Fi adapter",
-      "fix": "Changing the card's '5G Wireless Mode' from 'IEEE 802.11a/n/ac/ax' to 'IEEE 802.11a/n/ac' (Wi-Fi 6 off, Wi-Fi 5 on)",
-      "result": "Router replies went from 0/5 to 5/5 and web access worked, including after a reconnect",
-      "debian_on_same_laptop": "Not affected. The owner confirms the network works there, so the Windows Realtek driver is a stronger suspect than the router. The Wi-Fi mode Debian uses was not recorded."
+      "fix": "Wi-Fi 6 off on BOTH bands: WifiProtocol_5g from 58 to 26 (a/n/ac) and WifiProtocol_2g from 45 to 13 (b/g/n). The 5 GHz change is what fixed the fault. Wi-Fi 6 on 2.4 GHz was not tested, so it is turned off as a precaution.",
+      "result": "With Wi-Fi 6: 0/5 router replies and no web in two checks, then 3/10 router and internet replies with web working in a later one, so the fault varies. With the fix: every ping answered and web=200 in every connected check, on 802.11ac and 802.11n, also after a reconnect",
+      "debian_on_same_laptop": "Network works there, so the Windows driver is a suspect as well as the router"
     }
   },
   "rules": [
-    "Start with read-only checks and show the evidence.",
-    "Write down the original value of every setting before changing it.",
-    "Change one setting at a time. Restore it if it does not help.",
-    "Ask before resetting the network stack, removing drivers, deleting Wi-Fi profiles or changing the router.",
-    "If Ethernet is also connected, force every test through Wi-Fi. Otherwise Ethernet can hide the fault.",
-    "Do not print or save Wi-Fi passwords."
+    "Do only read-only checks until step 2 confirms the known case.",
+    "Write down the original value of every setting before changing it. Restore it if the change does not help.",
+    "Test through the Wi-Fi adapter only. Ethernet or USB tethering can stay connected, but must not be what passes the test.",
+    "Do not assume the adapter name, the router address, the card brand or the Windows language. Detect them.",
+    "Ask before resetting the network stack, removing drivers, deleting Wi-Fi profiles, rebooting or changing the router.",
+    "Never print or save Wi-Fi passwords."
   ],
   "steps": [
     {
+      "step": 0,
+      "name": "Prepare",
+      "do": "Detect the operating system and use only the matching commands. The laptop must be connected to the affected Wi-Fi. You also need internet from Ethernet or USB tethering. A phone's Wi-Fi hotspot does not work for this, because it replaces the connection being tested.",
+      "windows_note": "Run the commands in Windows PowerShell. Each one finds the adapter by itself, so they can run separately."
+    },
+    {
       "step": 1,
       "name": "Identify",
-      "do": "Find the operating system, Wi-Fi card model, driver version, band, channel and radio type in use.",
-      "windows": ["netsh wlan show interfaces", "netsh wlan show drivers", "Get-NetAdapterAdvancedProperty -Name 'Wi-Fi'"],
+      "do": "Record the card model, driver version, band, channel, radio type and current settings.",
+      "windows": [
+        "Get-NetAdapter -Physical | Where-Object NdisPhysicalMedium -eq 9 | Format-List Name,InterfaceDescription,Status,DriverVersion,DriverDate",
+        "netsh wlan show interfaces",
+        "Get-NetAdapter -Physical | Where-Object NdisPhysicalMedium -eq 9 | Get-NetAdapterAdvancedProperty | Format-List DisplayName,DisplayValue,RegistryKeyword,RegistryValue,ValidDisplayValues,ValidRegistryValues"
+      ],
       "linux": ["lspci -nnk | grep -iA3 network", "iw dev", "iw dev <wifi-interface> link"]
     },
     {
       "step": 2,
       "name": "Locate the fault",
-      "do": "Over Wi-Fi only, test in this order: IP address, router ping, internet ping, web, DNS.",
-      "windows": ["ipconfig /all", "ping -S <wifi-ip> 192.168.100.1", "ping -S <wifi-ip> 1.1.1.1", "curl.exe --interface <wifi-ip> -m 8 http://www.msftconnecttest.com/connecttest.txt"],
-      "linux": ["ip addr", "ping -I <wifi-interface> -c 5 192.168.100.1", "ping -I <wifi-interface> -c 5 1.1.1.1", "curl --interface <wifi-interface> -m 8 http://www.msftconnecttest.com/connecttest.txt"],
+      "do": "Test IP address, router, internet, web and DNS, in that order.",
+      "windows": [
+        "$ip = $null; $gw = $null; foreach ($n in 1..40) { $w = Get-NetAdapter -Physical | Where-Object { $_.NdisPhysicalMedium -eq 9 -and $_.Status -eq 'Up' } | Select-Object -First 1; if ($w) { $ip = (Get-NetIPAddress -InterfaceIndex $w.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object AddressState -eq 'Preferred').IPAddress | Select-Object -First 1; $gw = (Get-NetRoute -InterfaceIndex $w.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue).NextHop | Select-Object -First 1 }; if ($ip -and $gw) { break }; Start-Sleep 1 }; \"adapter=$($w.Name) ip=$ip router=$gw\"; if (-not ($ip -and $gw)) { 'NO WIFI IP OR ROUTER AFTER 40 TRIES' } else { Start-Sleep 3; ping.exe -n 5 -w 1000 -S $ip $gw; ping.exe -n 5 -w 1000 -S $ip 1.1.1.1; curl.exe --interface $ip -s -m 8 -o NUL -w 'web=%{http_code}' http://www.msftconnecttest.com/connecttest.txt; nslookup example.com $gw }"
+      ],
+      "linux": [
+        "ip -4 addr show <wifi-interface>",
+        "ip route show default dev <wifi-interface>",
+        "ping -I <wifi-interface> -c 5 <router-address>",
+        "ping -I <wifi-interface> -c 5 1.1.1.1",
+        "curl --interface <wifi-interface> -s -m 8 -o /dev/null -w 'web=%{http_code}' http://www.msftconnecttest.com/connecttest.txt"
+      ],
+      "notes": [
+        "Count replies that contain 'TTL='. That works in any Windows language.",
+        "web=200 means the web test passed. web=000 means it failed.",
+        "Confirm that Wi-Fi is connected before every test. A disconnected adapter also gives zero replies, and that proves nothing.",
+        "Read the mode from the 'Radio type' line of netsh only. The card's own name can contain 802.11ax.",
+        "nslookup may use Ethernet, so it does not prove that Wi-Fi works."
+      ],
       "decide": {
-        "valid_ip_but_router_ping_fails": "Matches the known case. Go to step 3.",
-        "no_ip_or_169.254_address": "DHCP or password problem. Do not assume the known case.",
+        "valid_ip_but_router_and_web_fail": "Matches the known case. Go to step 3.",
+        "heavy_packet_loss_to_router_even_if_web_works": "Also matches: the fault can be partial. Repeat the check once. If 2 or more of 5 router replies are missing again and the radio type is 802.11ax or be, go to step 3.",
+        "router_never_replies_but_1.1.1.1_and_web_always_work": "Wi-Fi works and the router ignores pings. Change nothing.",
+        "no_ip_or_169.254_address": "DHCP or password problem. Not the known case.",
         "router_replies_but_internet_fails": "Router or provider problem. Do not change the Wi-Fi mode.",
-        "internet_ping_works_but_names_fail": "DNS problem. Do not change the Wi-Fi mode."
+        "everything_passes": "Not failing now. Say so and change nothing."
       }
     },
     {
       "step": 3,
       "name": "Turn off Wi-Fi 6 on this laptop",
-      "do": "Use the option that exists for this card. Names vary by brand, so list the valid values first. This needs administrator or root rights.",
-      "windows_realtek": "Set-NetAdapterAdvancedProperty -Name 'Wi-Fi' -DisplayName '5G Wireless Mode' -DisplayValue 'IEEE 802.11a/n/ac'",
-      "windows_intel": "Look for '802.11n/ac/ax Wireless Mode' or similar and choose the 802.11ac option",
-      "linux_intel": "Add 'options iwlwifi disable_11ax=1' in /etc/modprobe.d/iwlwifi-no-ax.conf, then reboot",
-      "linux_realtek": "The rtw89 driver may have no equivalent switch. Check 'modinfo' first, and prefer the router fix if there is none.",
-      "if_it_still_fails": "Restore the original value. Then try the 2.4 GHz band and, with permission, the laptop maker's latest Wi-Fi driver."
+      "do": "Needs administrator or root. If you are not elevated, start an elevated PowerShell with Start-Process -Verb RunAs and tell the user to accept the prompt, or give them the command to run. Wi-Fi drops for a few seconds.",
+      "windows_realtek": {
+        "only_if": "Both keywords exist, WifiProtocol_5g allows 26 and WifiProtocol_2g allows 13. The undo command assumes the original values were 58 and 45; use the ones you recorded if they differ.",
+        "apply": "$w = Get-NetAdapter -Physical | Where-Object NdisPhysicalMedium -eq 9; $w | Set-NetAdapterAdvancedProperty -RegistryKeyword 'WifiProtocol_5g' -RegistryValue 26 -NoRestart; $w | Set-NetAdapterAdvancedProperty -RegistryKeyword 'WifiProtocol_2g' -RegistryValue 13 -NoRestart; $w | Restart-NetAdapter -Confirm:$false",
+        "undo": "$w = Get-NetAdapter -Physical | Where-Object NdisPhysicalMedium -eq 9; $w | Set-NetAdapterAdvancedProperty -RegistryKeyword 'WifiProtocol_5g' -RegistryValue 58 -NoRestart; $w | Set-NetAdapterAdvancedProperty -RegistryKeyword 'WifiProtocol_2g' -RegistryValue 45 -NoRestart; $w | Restart-NetAdapter -Confirm:$false"
+      },
+      "windows_other_cards": "Find the wireless mode setting in the step 1 list. Intel usually calls it '802.11n/ac/ax Wireless Mode'. Choose its 802.11ac option, and make sure Wi-Fi 6 is off on both bands, by the RegistryKeyword and RegistryValue shown there. Never guess a number.",
+      "linux_intel": "If 'modinfo iwlwifi' lists disable_11ax, put 'options iwlwifi disable_11ax=1' in /etc/modprobe.d/iwlwifi-no-ax.conf, then ask to reboot. Undo by deleting the file.",
+      "linux_other_cards": "Check 'modinfo <driver>' for an equivalent option. If there is none, do not improvise. Use the 2.4 GHz band or the router fix.",
+      "if_it_still_fails": "Restore the original value and test the 2.4 GHz band. Then compare the driver with the laptop maker's latest, and ask before installing it."
     },
     {
       "step": 4,
       "name": "Prove it",
-      "do": "Repeat step 2, disconnect and reconnect Wi-Fi, then repeat it again.",
-      "success": "At least 4 of 5 router replies and a working web request, both before and after reconnecting"
+      "do": "Wait until Wi-Fi has an IP again and repeat step 2. Then disconnect and reconnect Wi-Fi, and repeat step 2 once more.",
+      "success": "Both times: at least 4 of 5 router replies and web=200, with the radio type showing 802.11ac on 5 GHz or 802.11n on 2.4 GHz. If Wi-Fi does not reconnect by itself, use netsh wlan connect name=<saved profile>"
     }
   ],
   "final_report": [
     "Cause, and how certain it is",
-    "Exactly what changed, with the original value and how to undo it",
+    "Exactly what changed, the original value and how to undo it",
     "Test results before and after",
     "Anything still unresolved"
   ],
-  "permanent_fix": "On Windows, try a newer Wi-Fi driver from the laptop maker, then re-test Wi-Fi 6. If several devices fail, ask the provider to update the router. See netlife-mensaje.md."
+  "permanent_fix": "Keep Wi-Fi 5 until the laptop maker releases a newer driver than the one that fails, then test Wi-Fi 6 again. If several devices fail, ask the provider for a router firmware update. The message is in windows/netlife-mensaje.md in this repo."
 }
