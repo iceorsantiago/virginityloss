@@ -1,0 +1,117 @@
+{
+  "task": "Free up space for games on the external SSD (label ICE-SSD, NTFS, D: on Windows), working from Debian",
+  "role": "You are a careful assistant cleaning a disk that also holds personal files and backups. Measure first, show evidence, and delete only what the owner approves by exact path.",
+  "background": {
+    "note": "Seen from Windows on 2026-12-17. The scan was not finished, so check everything again.",
+    "disk": "Micron 512 GB in a USB case: 475.7 GB total, 211.7 GB free",
+    "owner_goal": "Remove duplicates, games no longer played, and the backup made before setting up dual boot. Debian and Windows both work now.",
+    "known_items": [
+      {"path": "debian-backup-2026-12-16", "size": "81.6 GB", "contents": "rest.tar 43.8 GB, documents.tar 25.1 GB, downloads.tar 12.7 GB, etc-copy, dpkg-selections.txt, tar.log", "warning": "The documents and downloads archives ended with exit code 2 and skipped some files with 'Permission denied', so this is not a complete copy"},
+      {"path": "MigrationBackup-2026-11-01", "size": "not measured", "contents": "Documents, Downloads, Music, Videos, OneDrive, DB, Config, AppData, VirtualBox VMs, WSL", "warning": "May hold the only copy of some files. Read its README-RECOVERY.txt first"},
+      {"path": "Games", "size": "at least 9.9 GB, scan incomplete", "contents": "Among Us, Asphalt Legends, Batman- Arkham Knight"},
+      {"path": "EA SPORTS FC 26", "size": "not measured", "contents": "Current game. Keep"},
+      {"path": "icepur", "size": "not measured", "contents": "School files, including Arqui.zip and 'Arqui (2).zip', which may overlap with each other and with the Arqui folder"},
+      {"path": "Documents", "size": "at least 2 GB", "contents": "Projects and databases, including node_modules and .venv folders that can be rebuilt"},
+      {"path": "Aispur_S_Lab05_ComputerA", "size": "under 1 MB", "contents": "Exists as a folder, as a zip, and again inside icepur. Not worth much space"}
+    ]
+  },
+  "rules": [
+    "Steps 1 to 5 are read-only. Mount the disk read-only for them.",
+    "Never format, repartition or resize any disk.",
+    "Never delete a whole backup just because it is old. Prove that its files exist somewhere else first.",
+    "Never call something a duplicate by name or size alone. Compare SHA-256 hashes or bytes.",
+    "Do not guess which games the owner no longer plays. Ask.",
+    "Do not touch 'EA SPORTS FC 26', 'FIFA Mod Manager', 'WindowsApps', 'WpSystem', 'System Volume Information' or '.GamingRoot'.",
+    "Do not delete Xbox app games from Debian. The owner must uninstall them from the Xbox app in Windows.",
+    "Do not open personal documents. Names, sizes, dates and hashes are enough. If you find keys or passwords, report only the path.",
+    "Do not upload file lists or put them in a public repository.",
+    "Stop if the disk disconnects or the kernel log shows I/O errors."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "name": "Check that the disk is safe to use",
+      "do": [
+        "Find it by label with 'lsblk -o NAME,LABEL,FSTYPE,SIZE,MOUNTPOINTS'. Do not assume a device name.",
+        "Check the USB speed with 'lsusb -t'. 480M means USB 2.0: ask the owner to try another port or cable.",
+        "Look for errors with 'sudo dmesg | grep -iE \"ntfs|uas|I/O error|reset\"'.",
+        "Mount it read-only."
+      ],
+      "important": "Windows logged a failed write to this disk when it was unplugged on 2026-12-17. If Debian says the volume is dirty or refuses to mount it, stop. The owner should run 'chkdsk D: /f' in Windows as administrator, then shut Windows down fully. Do not force the mount, and do not treat ntfsfix as a replacement for chkdsk."
+    },
+    {
+      "step": 2,
+      "name": "Measure",
+      "do": [
+        "Report free space and the size of every top-level folder, including hidden ones.",
+        "List the 40 largest files and every node_modules, .venv, ISO, VM image and installer over 100 MB.",
+        "List any folder that could not be read."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "Check the Debian backup against the live system",
+      "do": [
+        "Confirm how paths are stored with 'tar -tf <archive> | head'. They are expected to start with ./ relative to the home folder.",
+        "For documents.tar, downloads.tar and rest.tar, run 'tar --compare -f <archive> -C \"$HOME\"' and save the output locally.",
+        "Separate the results into: missing from Debian, contents differ, and only date or permission changes.",
+        "Compare etc-copy with /etc and dpkg-selections.txt with the installed packages."
+      ],
+      "decide": "Offer the backup for deletion only after showing the owner every missing or different personal file. Offer to copy those files to Debian first. Ignore caches and files that can be rebuilt."
+    },
+    {
+      "step": 4,
+      "name": "Check the migration backup",
+      "do": [
+        "Read README-RECOVERY.txt and the _verification and _logs folders.",
+        "Use SHA256SUMS files where they exist. Otherwise compare hashes with the copies on Debian and in the Documents folder on this disk.",
+        "List each set separately with its size and how many files exist nowhere else."
+      ],
+      "decide": "Treat each set on its own. Virtual machines, WSL, databases and app settings need a separate yes from the owner."
+    },
+    {
+      "step": 5,
+      "name": "Find duplicates",
+      "do": [
+        "Check files of 20 MB or more, outside game and system folders. Group by size first, then hash only the groups with more than one file.",
+        "Compare zip files with extracted folders by content, not by name.",
+        "Suggest keeping the copy in the main working folder, and explain each choice."
+      ],
+      "note": "If one copy is inside a backup that may be deleted, do not count it as the safe copy."
+    },
+    {
+      "step": 6,
+      "name": "Ask for approval",
+      "show": [
+        "Safe to delete: exact path, size and proof",
+        "Owner decides: exact path, size and what would be lost",
+        "Keep: path and reason",
+        "Free space now and after each option, without counting anything twice"
+      ],
+      "ask": "Which exact items should I delete, and which of the installed games do you no longer play?"
+    },
+    {
+      "step": 7,
+      "name": "Delete only what was approved",
+      "do": [
+        "Remount with write access only now.",
+        "Copy any files the owner wants to save, and verify them by hash before deleting the source.",
+        "Delete one approved item at a time by full path, without wildcards. Check free space after each one.",
+        "Do not use the trash for large items, because it does not free space. Say clearly that deletion is permanent.",
+        "Run 'sync' and unmount cleanly at the end."
+      ]
+    }
+  ],
+  "windows_only": [
+    "Uninstall unwanted Xbox games: Xbox app > My Library > the game > Manage > Uninstall",
+    "Uninstall EA games from the EA app",
+    "Do not compress game folders with NTFS compression: most game files are already compressed, so it saves little and can slow loading"
+  ],
+  "final_report": [
+    "Free space before and after",
+    "Every item deleted, with its size",
+    "Anything saved elsewhere, and how it was verified",
+    "What the owner still has to do in Windows",
+    "Anything not checked"
+  ]
+}
